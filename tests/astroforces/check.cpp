@@ -8,11 +8,12 @@
 #include <iostream>
 
 #include "astroforces/adapters/hwm14_adapter.hpp"
-#include "astroforces/core/transforms.hpp"
+#include "astroforces/core/constants.hpp"
+#include "astroforces/core/types.hpp"
 #include "astroforces/weather/celestrak_csv_provider.hpp"
 #include "hwm14/hwm14.hpp"
 
-/// @brief Compare Earth-fixed adapter winds with direct HWM14 using the same spherical position conversion.
+/// @brief Compare Earth-fixed adapter winds with direct HWM14 at a known WGS84 site.
 /// @param[in] argc Three arguments including the program name.
 /// @param[in] argv Program name, HWM14 coefficient directory and synthetic CelesTrak CSV path.
 /// @return Zero if every current-bin residual is below 1e-8 m/s or a nonzero code identifying the failed check.
@@ -26,13 +27,16 @@ int main(int argc, char** argv) {
   if (!provider || !adapter || !model)
     return 2;
 
-  // Hold the adapter's spherical transformation fixed to isolate the Ap mapping.
-  constexpr double lat = 65.0 * core::constants::kPi / 180.0;
-  constexpr double radius = core::constants::kEarthRadiusWgs84M + 400000.0;
+  // Independently construct the known WGS84 site for the current-bin check.
+  constexpr double latitude_deg = 65.0;
+  constexpr double altitude_m = 400000.0;
+  constexpr double lat = latitude_deg * core::constants::kPi / 180.0;
+  constexpr double f = 1.0 / 298.257223563;
+  constexpr double e2 = f * (2.0 - f);
+  const double n = core::constants::kEarthRadiusWgs84M / std::sqrt(1.0 - e2 * std::sin(lat) * std::sin(lat));
   core::StateVector state{};
   state.frame = core::Frame::ECEF;
-  state.position_m = {radius * std::cos(lat), 0.0, radius * std::sin(lat)};
-  const auto geo = core::spherical_geodetic_from_ecef(state.position_m);
+  state.position_m = {(n + altitude_m) * std::cos(lat), 0.0, (n * (1.0 - e2) + altitude_m) * std::sin(lat)};
   bool matched = true;
   std::cout << std::setprecision(12);
   for (const int seconds : {0, 10799, 10800}) {
@@ -47,9 +51,9 @@ int main(int argc, char** argv) {
     for (double ap : {wx.ap, wx.ap_3h_current}) {
       const auto winds = model->evaluate({.day_of_year = 1,
                                           .ut_seconds = static_cast<double>(seconds),
-                                          .altitude_km = geo.alt_m * 1e-3,
-                                          .latitude_deg = geo.lat_deg,
-                                          .longitude_deg = geo.lon_deg,
+                                          .altitude_km = altitude_m * 1e-3,
+                                          .latitude_deg = latitude_deg,
+                                          .longitude_deg = 0.0,
                                           .activity = hwm14::ThreeHourAp{ap}});
       if (!winds)
         return 5;

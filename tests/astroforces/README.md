@@ -1,30 +1,42 @@
 # Astroforces wind integration check
 
-This optional, standalone project exercises the real CelesTrak CSV provider
-and wind adapter in a local Astroforces checkout. It links the installed
-HWM14 library. It keeps the adapter's spherical position conversion fixed to
-isolate the weather input and compares Earth-fixed wind vectors. No network
-access or full Astroforces build is needed.
+This optional project builds the CelesTrak CSV provider and HWM14 adapter from
+an Astroforces 0.2 source tree. It uses installed HWM14 and NRLMSIS 2.1 C++
+packages. The adapter needs the `msis21::frames` target for WGS84 coordinates.
+Normal HWM14 builds and tests remain independent of Astroforces and NRLMSIS.
 
-From the HWM14 repository after the README install steps, run
+## Run locally
+
+Start at the HWM14 repository root with the sibling checkouts shown below.
+After [installing HWM14](../../README.md) under `build/prefix`, install the
+NRLMSIS package with its optional frames component enabled. You can skip the
+first three commands if that package is already installed. Use semicolons in
+`CMAKE_PREFIX_PATH` to list separate installation prefixes when needed.
 
 ```sh
+cmake -S ../nrlmsis-2_1 -B build/msis -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DMSIS21_BUILD_FRAMES=ON
+cmake --build build/msis
+cmake --install build/msis --prefix "$PWD/build/prefix"
+
 cmake -S tests/astroforces -B build/adapter -G Ninja \
-  -DCMAKE_PREFIX_PATH="$PWD/build/prefix" \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/prefix" \
   -DASTROFORCES_SOURCE_DIR="$PWD/../astroforces" -DHWM14_DATA_DIR="$PWD/testdata"
 cmake --build build/adapter
 ctest --test-dir build/adapter -V --no-tests=error
 ```
 
-The fixture holds daily Ap at 20 and changes current three-hour ap from
-100 to 7 at 03:00 UTC on 2024-01-01. It checks midnight and both sides of the
-transition at 65° N, 0° E and 400 km. Each vector must agree with direct
-evaluation using the current ap to within 1e-8 m/s. This tolerance measures
-the adapter's input mapping and component rotation with the same library.
+## Expected result
 
-At Astroforces revision `76ff83e` this check **fails**. The adapter sends
-`weather.ap` (daily Ap) into `Inputs::ap3`. For CelesTrak weather use
-`weather.ap_3h_current`, including a valid zero. The largest difference in
-this example is 50.65 m/s. With that correction in an isolated checkout the
-largest difference was below 2e-14 m/s. This test remains separate from
-HWM14's own suite because its outcome depends on the downstream revision.
+The fixture holds daily Ap at 20 and changes current three-hour ap from
+100 to 7 at 03:00 UTC on 2024-01-01. It checks midnight, 02:59:59 and
+03:00:00 UTC. The test constructs an Earth-fixed position independently
+from a known WGS84 geodetic site at 65° N, 0° E and 400 km. Direct HWM14
+receives those geodetic coordinates. The adapter receives the Cartesian
+position and weather from the CSV provider.
+
+Each Earth-fixed vector must agree with direct evaluation using the current
+ap to within 1e-8 m/s. The daily Ap residual is printed as a diagnostic.
+The check measures geometry, weather mapping and component rotation using
+the same wind model. Older adapters such as Astroforces `7a202ac` use
+spherical coordinates and daily Ap, so this regression test fails there.
