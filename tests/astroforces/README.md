@@ -1,7 +1,7 @@
 # Astroforces wind integration check
 
-This optional project builds the CelesTrak CSV provider and HWM14 adapter from
-an Astroforces 0.2 source tree. It uses installed HWM14 and NRLMSIS 2.1 C++
+This optional project links the Astroforces 0.3 weather and HWM14 targets.
+Omit ASTROFORCES_SOURCE_DIR for an installed Astroforces package. It uses installed HWM14 and NRLMSIS 2.1 C++
 packages. The adapter needs the `msis21::frames` target for WGS84 coordinates.
 Normal HWM14 builds and tests remain independent of Astroforces and NRLMSIS.
 
@@ -9,7 +9,7 @@ Normal HWM14 builds and tests remain independent of Astroforces and NRLMSIS.
 
 Start at the HWM14 repository root with the sibling checkouts shown below.
 After [installing HWM14](../../README.md) under `build/prefix`, install the
-NRLMSIS package with its optional frames component enabled. You can skip the
+msis21 0.2 package with its optional frames component enabled. You can skip the
 first three commands if that package is already installed. Use semicolons in
 `CMAKE_PREFIX_PATH` to list separate installation prefixes when needed.
 
