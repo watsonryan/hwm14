@@ -8,7 +8,7 @@ function(hwm14_test name source)
 endfunction()
 
 foreach(name IN ITEMS data_paths_smoke path_search_precedence api_smoke model_load_validation
-                      golden_csv_smoke golden_profiles_parity golden_dwm_parity modern profile)
+                      golden_csv_smoke golden_profiles_parity golden_dwm_parity modern profile vertical_transition)
   hwm14_test(${name} test_${name}.cpp)
 endforeach()
 

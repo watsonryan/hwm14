@@ -50,6 +50,46 @@ the port gave −36.725280 m/s. It now gives −36.615965 m/s. Reproduce
 extended offsets through the compatibility API. The typed interface takes
 a normalized UT day and seconds of day.
 
+## Vertical wind derivatives at 200 km
+
+The HWM14.123114 quiet-wind model uses a cubic spline **through 200 km**
+geodetic altitude. Above that height it switches to an exponential with a
+60 km scale height. The coefficient file leaves a small offset between the
+two limiting winds. The disturbance taper is smooth here, so the same
+offset appears with or without disturbance.
+
+For each wind component, let Δ be the difference between the final two
+quiet control levels (level 28 minus level 29, counting from zero). At the
+join, the weights of the earlier levels and their first derivatives vanish.
+The remaining weights are `w` and `1 − w`. Applying the cubic spline recurrence
+to the file's knots at 200 km gives basis values `(25/76, 185/304, 1/16)`
+and derivatives `(−3/152, 41/3040, 1/160)` per km. Dotting each vector with
+`(1, 0.55399061, 0.15962441)` gives the lower limit and its slope. Above the
+join, `w = 0.67605634 exp(−(z − 200)/60)` for height z in km.
+
+| Coefficient | Below or at 200 km | Limit from above | Upper minus lower |
+|---|---:|---:|---:|
+| w | 2569014083/3800000000 | 0.67605634 | 2.36842105 × 10⁻⁹ |
+| dw/dz (km⁻¹) | −85633803/7600000000 | −0.67605634/60 | −8.77192982 × 10⁻¹² |
+
+Multiplying the last column by Δ gives the signed differences in component
+value and slope. On day 132 at 12:34:56.5 UT, 8.4° N, 0° longitude, the
+upper limit minus the value at 200 km is **−2.84690 × 10⁻⁸ m/s north** and
+**−1.82116 × 10⁻⁸ m/s east**, a magnitude of **3.37957 × 10⁻⁸ m/s**.
+This is a property of the tabulated model at this site. A centered
+difference across the join includes the offset divided by twice the
+displacement. For a local derivative at the join, specify a side and
+estimate its slope using samples on that side only.
+
+The [vertical transition test](../tests/test_vertical_transition.cpp)
+recovers Δ from quiet winds at 230 and 260 km. It independently extrapolates
+each side from four samples at 10 m and 20 m spacing, checks which branch
+owns exactly 200 km and its next representable neighbor, and checks
+the slopes including the disturbance taper. It repeats the measurement
+at 197 and 203 km as smooth controls, in quiet conditions and with three-hour
+ap 300. Run it with `ctest -R hwm14_vertical_transition --output-on-failure`
+from the configured build directory.
+
 ## Reproduce and interpret the tests
 
 Use the [validation instructions](../validation/README.md) to generate
