@@ -1,6 +1,6 @@
-# Author: watsonryan
-# Purpose: Baseline static analysis checks for hwm14.
-
+## @file .clang-tidy
+# @brief Configure static analysis for the library and its tests.
+# @author Watson
 Checks: >
   clang-analyzer-*,
   bugprone-*,

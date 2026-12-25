@@ -1,131 +1,88 @@
-// Author: watsonryan
-// Purpose: Validate legacy search-path precedence and explicit-dir behavior.
-
+/**
+ * @file test_path_search_precedence.cpp
+ * @brief Check data directory selection when explicit paths, local files and HWMPATH compete.
+ * @author Watson
+ */
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
+#include <string>
 
 #include "hwm14/data_paths.hpp"
 #include "hwm14/hwm14.hpp"
+#include "loader_fixture.hpp"
 
 namespace {
+namespace fs = std::filesystem;
 
-bool CopyFile(const std::filesystem::path& from, const std::filesystem::path& to) {
-  std::ifstream in(from, std::ios::binary);
-  if (!in) {
-    return false;
-  }
-  std::ofstream out(to, std::ios::binary);
-  if (!out) {
-    return false;
-  }
-  out << in.rdbuf();
-  return static_cast<bool>(out);
+/// @brief Confirm that one directory supplies the entire resolved dataset.
+/// @param[in] opt Explicit directory and environment search options.
+/// @param[in] dir Directory expected to supply all three files.
+/// @return True if resolution succeeds and every parent directory matches.
+bool Selects(const hwm14::Options& opt, const fs::path& dir) {
+  const auto paths = hwm14::ResolveDataPathsWithSearchPaths(opt);
+  return paths && fs::equivalent(paths.value().hwm_bin.parent_path(), dir) &&
+         fs::equivalent(paths.value().gd2qd_dat.parent_path(), dir) &&
+         fs::equivalent(paths.value().dwm_dat.parent_path(), dir);
 }
 
-bool CopyDataset(const std::filesystem::path& src, const std::filesystem::path& dst) {
-  std::error_code ec;
-  std::filesystem::create_directories(dst, ec);
-  if (ec) {
-    return false;
-  }
-  return CopyFile(src / "hwm123114.bin", dst / "hwm123114.bin") && CopyFile(src / "dwm07b104i.dat", dst / "dwm07b104i.dat") &&
-         CopyFile(src / "gd2qd.dat", dst / "gd2qd.dat");
-}
-
-void SetEnvVar(const char* name, const std::string& value) {
-#if defined(_WIN32)
-  _putenv_s(name, value.c_str());
-#else
-  setenv(name, value.c_str(), 1);
-#endif
-}
-
-void UnsetEnvVar(const char* name) {
-#if defined(_WIN32)
-  _putenv_s(name, "");
-#else
-  unsetenv(name);
-#endif
-}
-
-}  // namespace
-
-int main() {
-  const auto src = std::filesystem::path(HWM14_SOURCE_DIR) / "testdata";
-  const auto root = std::filesystem::temp_directory_path() / "hwm14_search_precedence";
-  const auto work = root / "work";
-  const auto meta = root / "Meta";
-  const auto env = root / "env";
-
-  std::error_code ec;
-  std::filesystem::remove_all(root, ec);
-  std::filesystem::create_directories(work, ec);
-  if (ec) {
-    return 10;
-  }
-
-  if (!CopyDataset(src, meta) || !CopyDataset(src, env)) {
-    return 11;
-  }
-
-  const auto old_cwd = std::filesystem::current_path(ec);
-  if (ec) {
-    return 12;
-  }
-  const char* old_hwmpath = std::getenv("HWMPATH");
-  const std::string old_hwmpath_value = old_hwmpath ? old_hwmpath : "";
-
-  std::filesystem::current_path(work, ec);
-  if (ec) {
-    return 13;
-  }
-  SetEnvVar("HWMPATH", env.string());
-
+/// @brief Remove individual files and check how search precedence changes.
+/// @param[in] work Current working directory containing the first complete dataset.
+/// @param[in] meta Sibling Meta directory used after the working dataset becomes incomplete.
+/// @param[in] env Directory named by HWMPATH and used for the explicit override check.
+/// @return Zero on the expected selections or the number of the first failed check.
+int CheckPaths(const fs::path& work, const fs::path& meta, const fs::path& env) {
   hwm14::Options opt{};
-  opt.allow_env_hwmpath = true;
-  const auto p1 = hwm14::ResolveDataPathsWithSearchPaths(opt);
-  if (!p1) {
-    return 14;
-  }
-  ec.clear();
-  const auto p1_parent = std::filesystem::weakly_canonical(p1.value().hwm_bin.parent_path(), ec);
-  if (ec) {
-    return 14;
-  }
-  ec.clear();
-  if (p1_parent != std::filesystem::weakly_canonical(meta, ec) || ec) {
-    return 14;
-  }
+  if (!Selects(opt, work))
+    return 1;
 
-  std::filesystem::remove(meta / "hwm123114.bin", ec);
-  if (ec) {
-    return 15;
-  }
-  const auto p2 = hwm14::ResolveDataPathsWithSearchPaths(opt);
-  if (!p2) {
-    return 16;
-  }
-  ec.clear();
-  const auto p2_parent = std::filesystem::weakly_canonical(p2.value().hwm_bin.parent_path(), ec);
-  if (ec) {
-    return 16;
-  }
-  ec.clear();
-  if (p2_parent != std::filesystem::weakly_canonical(env, ec) || ec) {
-    return 16;
-  }
+  // A partial dataset in the working directory must not override ../Meta.
+  fs::remove(work / "gd2qd.dat");
+  if (!Selects(opt, meta))
+    return 2;
 
-  const auto strict = hwm14::Model::LoadFromDirectory(std::filesystem::path{});
-  if (strict || strict.error().code != hwm14::ErrorCode::kDataPathNotFound) {
-    return 17;
-  }
+  opt.data_dir = work / "missing";
+  const auto missing = hwm14::Model::LoadWithSearchPaths(opt);
+  if (missing || missing.error().code != hwm14::ErrorCode::kDataPathNotFound)
+    return 3;
+  opt.data_dir = env;
+  if (!Selects(opt, env))
+    return 4;
+  opt.data_dir.clear();
 
-  std::filesystem::current_path(old_cwd, ec);
-  if (!old_hwmpath_value.empty()) {
-    SetEnvVar("HWMPATH", old_hwmpath_value);
-  } else {
-    UnsetEnvVar("HWMPATH");
-  }
-  return ec ? 18 : EXIT_SUCCESS;
+  fs::remove(meta / "hwm123114.bin");
+  if (!Selects(opt, env))
+    return 5;
+  opt.allow_env_hwmpath = false;
+  // A build may also have a source-data fallback enabled.
+  if (Selects(opt, env))
+    return 6;
+
+  const auto strict = hwm14::Model::LoadFromDirectory(fs::path{});
+  return !strict && strict.error().code == hwm14::ErrorCode::kDataPathNotFound ? 0 : 7;
+}
+} // namespace
+
+/// @brief Build independent datasets and exercise search order with a Unicode environment path.
+/// @return Zero for the expected selection or a nonzero code identifying a setup or precedence failure.
+int main() {
+  const hwm14::test::TemporaryDirectory tmp;
+  const auto work = tmp.path() / "work";
+  const auto meta = tmp.path() / "Meta";
+  const auto env = tmp.path() / u8"env-\u98ce";
+  for (const auto& directory : {work, meta, env})
+    hwm14::test::CopyDataset(directory);
+
+  // This test runs as its own process, so HWMPATH cannot affect other tests.
+#if defined(_WIN32)
+  if (_wputenv_s(L"HWMPATH", env.c_str()) != 0)
+    return 8;
+#else
+  if (setenv("HWMPATH", env.string().c_str(), 1) != 0)
+    return 8;
+#endif
+  const auto old_cwd = fs::current_path();
+  fs::current_path(work);
+  const int result = CheckPaths(work, meta, env);
+  fs::current_path(old_cwd);
+  return result;
 }

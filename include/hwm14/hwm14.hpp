@@ -1,64 +1,23 @@
 /**
  * @file hwm14.hpp
- * @brief Public C++20 API for loading and evaluating HWM14 winds.
+ * @brief Single include for the C++23 wind model and the legacy YYDDD interface.
+ * @author Watson
  */
 #pragma once
 
-// Author: watsonryan
-// Purpose: Public C++20 API for the HWM14 model.
-
-#include <memory>
-
-#include "hwm14/data_paths.hpp"
-#include "hwm14/error.hpp"
-#include "hwm14/result.hpp"
-#include "hwm14/types.hpp"
-
-namespace hwm14 {
+#include "hwm14/model.hpp"
 
 /**
- * @brief Immutable HWM14 model instance.
+ * @namespace hwm14
+ * @brief Horizontal Wind Model 2014 wind queries, results and coefficient loading.
  *
- * Create via one of the static load factories, then evaluate winds for inputs.
+ * Start with Model::load() and Model::evaluate(). Use Model::prepare_profile()
+ * for many heights at the same time and ground position. All wind pairs use
+ * north and east component order in the frame selected by the evaluation method.
  */
-class Model {
- public:
-  struct Impl;
 
-  /**
-   * @brief Load model data from an explicit directory.
-   * @param data_dir Directory containing required coefficient/data files.
-   * @param options Runtime options for strictness/cache/path policy.
-   * @return Loaded model or an error with code/message/detail.
-   */
-  [[nodiscard]] static Result<Model, Error> LoadFromDirectory(std::filesystem::path data_dir,
-                                                              Options options = {});
-  /**
-   * @brief Load model data using search path policy.
-   * @param options Runtime options controlling search behavior.
-   * @return Loaded model or an error with code/message/detail.
-   */
-  [[nodiscard]] static Result<Model, Error> LoadWithSearchPaths(Options options = {});
-
-  /** @brief Evaluate total (quiet + disturbance) winds in m/s. */
-  [[nodiscard]] Result<Winds, Error> TotalWinds(const Inputs& in) const;
-  /** @brief Evaluate quiet-time HWM14 winds in m/s. */
-  [[nodiscard]] Result<Winds, Error> QuietWinds(const Inputs& in) const;
-  /** @brief Evaluate disturbance winds in geographic coordinates in m/s. */
-  [[nodiscard]] Result<Winds, Error> DisturbanceWindsGeo(const Inputs& in) const;
-  /** @brief Evaluate disturbance winds in magnetic coordinates in m/s. */
-  [[nodiscard]] Result<Winds, Error> DisturbanceWindsMag(double mlt_h, double mlat_deg, double kp) const;
-
-  /** @brief Alias of TotalWinds for API ergonomics. */
-  [[nodiscard]] Result<Winds, Error> Evaluate(const Inputs& in) const;
-
- private:
-  [[nodiscard]] static Result<Model, Error> LoadFromResolvedPaths(DataPaths paths, Options options);
-
-  explicit Model(std::shared_ptr<const Impl> impl, Options options) : impl_(std::move(impl)), options_(std::move(options)) {}
-
-  std::shared_ptr<const Impl> impl_{};
-  Options options_{};
-};
-
-}  // namespace hwm14
+/**
+ * @namespace hwm14::detail
+ * @brief Internal readers, coefficient storage and numerical kernels for HWM14.123114.
+ * @warning These implementation details can change independently of the installed API.
+ */

@@ -1,9 +1,11 @@
 /**
  * @file data_paths.cpp
- * @brief Implementation of runtime HWM14 data file path resolution.
+ * @brief Resolve an explicit coefficient directory or select one complete legacy dataset.
+ * @author Watson
  */
 
 #include "hwm14/data_paths.hpp"
+#include "path_text.hpp"
 
 #include <cstdlib>
 #include <vector>
@@ -12,19 +14,34 @@ namespace hwm14 {
 
 namespace {
 
+/// @brief Require all three coefficient files in a single directory.
+/// @details Resolve the directory before constructing file names so a later change
+/// of working directory cannot change the meaning of the paths stored by a model.
+/// @param[in] base Candidate directory, absolute or relative to the working directory.
+/// @return Absolute paths to three regular files, a missing-path error for an incomplete
+/// dataset, or an open error if the filesystem cannot inspect a candidate file.
 Result<DataPaths, Error> BuildPathsFromBase(const std::filesystem::path& base) {
-  DataPaths p;
-  p.hwm_bin = base / "hwm123114.bin";
-  p.dwm_dat = base / "dwm07b104i.dat";
-  p.gd2qd_dat = base / "gd2qd.dat";
-  if (std::filesystem::exists(p.hwm_bin) && std::filesystem::exists(p.dwm_dat) && std::filesystem::exists(p.gd2qd_dat)) {
-    return Result<DataPaths, Error>::Ok(std::move(p));
+  std::error_code ec;
+  const auto dir = std::filesystem::absolute(base, ec);
+  if (ec) {
+    return Result<DataPaths, Error>::Err(MakeError(ErrorCode::kDataPathNotFound, "cannot resolve data directory",
+                                                   detail::PathText(base), "BuildPathsFromBase"));
   }
-  return Result<DataPaths, Error>::Err(
-      MakeError(ErrorCode::kDataPathNotFound, "One or more required data files are missing", base.string(), "BuildPathsFromBase"));
+  DataPaths paths{dir / "hwm123114.bin", dir / "dwm07b104i.dat", dir / "gd2qd.dat"};
+  for (const auto* file : {&paths.hwm_bin, &paths.dwm_dat, &paths.gd2qd_dat}) {
+    if (!std::filesystem::is_regular_file(*file, ec)) {
+      if (ec && ec != std::errc::no_such_file_or_directory && ec != std::errc::not_a_directory) {
+        return Result<DataPaths, Error>::Err(
+            MakeError(ErrorCode::kDataFileOpenFailed, ec.message(), detail::PathText(*file), "BuildPathsFromBase"));
+      }
+      return Result<DataPaths, Error>::Err(MakeError(ErrorCode::kDataPathNotFound, "required model file unavailable",
+                                                     detail::PathText(*file), "BuildPathsFromBase"));
+    }
+  }
+  return Result<DataPaths, Error>::Ok(std::move(paths));
 }
 
-}  // namespace
+} // namespace
 
 Result<DataPaths, Error> ResolveDataPathsFromDirectory(const std::filesystem::path& data_dir) {
   if (data_dir.empty()) {
@@ -35,13 +52,25 @@ Result<DataPaths, Error> ResolveDataPathsFromDirectory(const std::filesystem::pa
 }
 
 Result<DataPaths, Error> ResolveDataPathsWithSearchPaths(const Options& options) {
+  if (!options.data_dir.empty()) {
+    return ResolveDataPathsFromDirectory(options.data_dir);
+  }
   std::vector<std::filesystem::path> candidates;
   candidates.reserve(4);
-  candidates.push_back(std::filesystem::current_path());
-  candidates.push_back(std::filesystem::current_path() / ".." / "Meta");
+  std::error_code ec;
+  const auto cwd = std::filesystem::current_path(ec);
+  if (!ec) {
+    candidates.push_back(cwd);
+    candidates.push_back(cwd / ".." / "Meta");
+  }
 
   if (options.allow_env_hwmpath) {
-    if (const char* env = std::getenv("HWMPATH"); env != nullptr && *env != 0) {
+#ifdef _WIN32
+    const auto* env = _wgetenv(L"HWMPATH");
+#else
+    const auto* env = std::getenv("HWMPATH");
+#endif
+    if (env != nullptr && *env != 0) {
       candidates.emplace_back(env);
     }
   }
@@ -52,22 +81,18 @@ Result<DataPaths, Error> ResolveDataPathsWithSearchPaths(const Options& options)
 
   for (const auto& base : candidates) {
     const auto p = BuildPathsFromBase(base);
-    if (p) {
+    if (p || p.error().code != ErrorCode::kDataPathNotFound) {
       return p;
     }
   }
 
   return Result<DataPaths, Error>::Err(MakeError(ErrorCode::kDataPathNotFound,
-                                                  "No valid HWM14 data directory found in search paths",
-                                                  {},
-                                                  "ResolveDataPathsWithSearchPaths"));
+                                                 "No valid HWM14 data directory found in search paths", {},
+                                                 "ResolveDataPathsWithSearchPaths"));
 }
 
 Result<DataPaths, Error> ResolveDataPaths(const Options& options) {
-  if (!options.data_dir.empty()) {
-    return ResolveDataPathsFromDirectory(options.data_dir);
-  }
   return ResolveDataPathsWithSearchPaths(options);
 }
 
-}  // namespace hwm14
+} // namespace hwm14

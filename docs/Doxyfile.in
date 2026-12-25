@@ -1,20 +1,38 @@
-# Author: watsonryan
-# Purpose: Doxygen configuration template for HWM14 public API docs.
+## @file Doxyfile.in
+# @brief Generate the HWM14 API, implementation and validation reference and reject documentation gaps.
+# @author Watson
 
 PROJECT_NAME           = "hwm14-cpp"
 PROJECT_NUMBER         = "@PROJECT_VERSION@"
 OUTPUT_DIRECTORY       = "@CMAKE_CURRENT_BINARY_DIR@/docs"
+STRIP_FROM_PATH        = "@CMAKE_CURRENT_SOURCE_DIR@"
 GENERATE_HTML          = YES
 GENERATE_LATEX         = NO
+HAVE_DOT               = NO
 QUIET                  = YES
 RECURSIVE              = YES
-EXTRACT_ALL            = YES
-EXTRACT_PRIVATE        = NO
-EXTRACT_STATIC         = NO
-WARN_IF_UNDOCUMENTED   = NO
-WARN_AS_ERROR          = NO
-INPUT                  = "@CMAKE_CURRENT_SOURCE_DIR@/include" "@CMAKE_CURRENT_SOURCE_DIR@/README.md"
-FILE_PATTERNS          = *.hpp *.md
+EXTRACT_ALL            = NO
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+EXTRACT_ANON_NSPACES   = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_IF_INCOMPLETE_DOC = YES
+WARN_NO_PARAMDOC       = YES
+WARN_IF_UNDOC_ENUM_VAL = YES
+WARN_AS_ERROR          = FAIL_ON_WARNINGS
+INPUT                  = "@CMAKE_CURRENT_SOURCE_DIR@/include" \
+                         "@CMAKE_CURRENT_SOURCE_DIR@/src" \
+                         "@CMAKE_CURRENT_SOURCE_DIR@/examples" \
+                         "@CMAKE_CURRENT_SOURCE_DIR@/benchmarks" \
+                         "@CMAKE_CURRENT_SOURCE_DIR@/tests" \
+                         "@CMAKE_CURRENT_SOURCE_DIR@/validation" \
+                         "@CMAKE_CURRENT_SOURCE_DIR@/tools" \
+                         "@CMAKE_CURRENT_SOURCE_DIR@/README.md" \
+                         "@CMAKE_CURRENT_SOURCE_DIR@/docs" \
+                         "@CMAKE_CURRENT_SOURCE_DIR@/CHANGELOG.md" \
+                         "@CMAKE_CURRENT_SOURCE_DIR@/THIRD_PARTY_NOTICES.md"
+FILE_PATTERNS          = *.hpp *.cpp *.py *.f90 *.md
 USE_MDFILE_AS_MAINPAGE = "@CMAKE_CURRENT_SOURCE_DIR@/README.md"
 JAVADOC_AUTOBRIEF      = YES
 GENERATE_TREEVIEW      = YES

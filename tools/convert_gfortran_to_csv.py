@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# Author: watsonryan
-# Purpose: Convert gfortran.txt reference output into structured CSV golden tables.
+## @file convert_gfortran_to_csv.py
+# @brief Convert the rounded Fortran reference output into two wind profile tables.
+# @author Watson
 
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ import argparse
 import csv
 from pathlib import Path
 
+## @brief Map geographic profile headings to the name of the swept coordinate.
 PROFILE_SECTIONS = {
     "height profile": "alt",
     "latitude profile": "glat",
@@ -17,6 +19,7 @@ PROFILE_SECTIONS = {
     "magnetic activity profile": "ap",
 }
 
+## @brief Map DWM07B headings to magnetic latitude, local time or Kp.
 DWM_SECTIONS = {
     "dwm: magnetic latitude profile": "mlat",
     "dwm: magnetic local time profile": "mlt",
@@ -24,6 +27,9 @@ DWM_SECTIONS = {
 }
 
 
+## @brief Check whether a reference token parses as a floating-point value.
+# @param[in] tok Whitespace-delimited field from the Fortran table.
+# @return True if Python accepts the token as a float.
 def _is_float_token(tok: str) -> bool:
     try:
         float(tok)
@@ -32,6 +38,9 @@ def _is_float_token(tok: str) -> bool:
         return False
 
 
+## @brief Read recognized profile sections in their original order.
+# @param[in] lines Text lines from the Fortran test driver.
+# @return Geographic and magnetic row lists, each with the scenario, swept coordinate and winds in m/s.
 def parse_gfortran(lines: list[str]):
     profiles = []
     dwm = []
@@ -80,6 +89,9 @@ def parse_gfortran(lines: list[str]):
     return profiles, dwm
 
 
+## @brief Write quiet, disturbance and total geographic wind pairs to CSV.
+# @param[in] path Output file to create or replace.
+# @param[in] rows Geographic records returned by parse_gfortran().
 def write_profiles_csv(path: Path, rows):
     with path.open("w", newline="") as f:
         w = csv.writer(f)
@@ -88,6 +100,9 @@ def write_profiles_csv(path: Path, rows):
             w.writerow(r)
 
 
+## @brief Write the quasi-dipole disturbance profiles to CSV.
+# @param[in] path Output file to create or replace.
+# @param[in] rows Magnetic records returned by parse_gfortran().
 def write_dwm_csv(path: Path, rows):
     with path.open("w", newline="") as f:
         w = csv.writer(f)
@@ -96,6 +111,8 @@ def write_dwm_csv(path: Path, rows):
             w.writerow(r)
 
 
+## @brief Read the input and output paths from the command line and convert both tables.
+# @return Zero after both files have been written.
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--input", required=True)

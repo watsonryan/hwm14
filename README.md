@@ -1,148 +1,127 @@
-# hwm14-cpp
+# HWM14 for C++23
 
-HWM14 -- empirical model of the horizontal neutral wind in the upper thermosphere -- https://ccmc.gsfc.nasa.gov/models/HWM14~2014/
+Evaluate horizontal neutral winds with the [Horizontal Wind Model 2014](https://ccmc.gsfc.nasa.gov/models/HWM14~2014/).
+The library returns northward and eastward components in m/s. It supports
+quiet winds, total geographic winds, magnetic disturbance winds, batches
+and vertical profiles. The runtime depends only on the C++ standard library.
 
-C++20 port workspace for HWM14.
+## Build and run
 
-## Status
+Use CMake 3.25 or later and a C++23 compiler and standard library with
+`std::expected`. These examples use Ninja. A normal build works offline.
 
-This repository provides a pure C++20 implementation of HWM14.
-
-## Architecture
-
-```mermaid
-flowchart TD
-  A["Client code"] --> B["hwm14::Model API"]
-  B --> C["data_paths resolver"]
-  C --> D["hwm123114.bin loader"]
-  C --> E["dwm07b104i.dat loader"]
-  C --> F["gd2qd.dat loader"]
-  D --> G["Model::Impl coefficients"]
-  E --> G
-  F --> G
-  G --> H["Evaluate and TotalWinds"]
-  H --> I["QuietWinds kernel"]
-  H --> J["DisturbanceWindsGeo and DisturbanceWindsMag kernels"]
-  I --> K["Winds m/s"]
-  J --> K
+```sh
+cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/release --parallel
+ctest --test-dir build/release --no-tests=error --output-on-failure
+./build/release/hwm14_sample testdata
 ```
 
-## Build
-
-```bash
-cmake --preset macos-debug
-cmake --build --preset macos-debug -j
-ctest --preset macos-debug --output-on-failure
-```
-
-## API quick start
+The [sample](examples/sample.cpp) prints approximately
+`40.4076 m/s north, -87.5603 m/s east`. It loads all model data once.
+Reuse that model for subsequent calls.
 
 ```cpp
-#include "hwm14/hwm14.hpp"
+#include <hwm14/hwm14.hpp>
+#include <iostream>
 
-auto model = hwm14::Model::LoadFromDirectory(data_dir);
-if (!model) {
-  // handle model.error()
+int main(int argc, char** argv) {
+  if (argc != 2)
+    return 1;
+  const auto model = hwm14::Model::load(argv[1]);
+  if (!model) {
+    std::cerr << model.error().path << ' ' << model.error().message << '\n';
+    return 2;
+  }
+  const hwm14::Query query{.day_of_year = 150,
+                           .ut_seconds = 43200,
+                           .altitude_km = 250,
+                           .latitude_deg = -45,
+                           .longitude_deg = -85,
+                           .activity = hwm14::ThreeHourAp{80}};
+  const auto wind = model->evaluate(query);
+  if (!wind) {
+    std::cerr << hwm14::status_to_string(wind.error()) << '\n';
+    return 3;
+  }
+  std::cout << wind->north_mps() << " m/s north, " << wind->east_mps() << " m/s east\n";
 }
-
-hwm14::Inputs in{};
-in.yyddd = 95150;
-in.ut_seconds = 12.0 * 3600.0;
-in.altitude_km = 250.0;
-in.geodetic_lat_deg = -45.0;
-in.geodetic_lon_deg = -85.0;
-in.ap3 = 80.0;
-
-auto out = model.value().Evaluate(in);
-if (!out) {
-  // handle out.error()
-}
 ```
 
-Batch-style example:
+**Use the three-hour ap bin that contains the observation.** Daily Ap can
+differ substantially. At 03:00 UT the second bin is active. Zero still
+requests the disturbance term. To omit it, set `.activity = hwm14::QuietOnly{}`.
+Supply geodetic coordinates in degrees, east-positive longitude, altitude
+in km and UT seconds since midnight.
 
-```bash
-./build/macos-debug/hwm14_batch_cli /path/to/hwm14/data_dir
+- [API, input limits and migration](docs/api_usage.md)
+- [Batch example](examples/hwm14_batch_cli.cpp) and [vertical profile example](examples/profile.cpp)
+- [Concurrency and allocations](docs/thread_safety_and_performance.md) and [benchmark](docs/perf_baseline.md)
+
+## Install and consume
+
+```sh
+cmake --install build/release --prefix "$PWD/build/prefix"
 ```
 
-## Install and package consumption
-
-```bash
-cmake --preset macos-release
-cmake --build --preset macos-release -j
-cmake --install build/macos-release --prefix /tmp/hwm14-install
-```
-
-Downstream CMake usage:
+Set your application's `CMAKE_PREFIX_PATH` to the absolute install prefix.
+After declaring your executable, link the exported target.
 
 ```cmake
-find_package(hwm14 CONFIG REQUIRED)
-target_link_libraries(your_target PRIVATE hwm14::hwm14)
+find_package(hwm14 0.1 CONFIG REQUIRED)
+target_link_libraries(my_application PRIVATE hwm14::hwm14)
 ```
 
-End-to-end package smoke check:
+The target propagates C++23. A checkout included with `add_subdirectory`
+provides the same target and defaults to building only the library.
+Use a static build on Windows. Rebuild existing clients when upgrading.
+The package version is 0.1.0 and ABI stability is not promised.
 
-```bash
-tools/validate_package_install.sh
+**Supply runtime data separately.** Pass a directory containing
+`hwm123114.bin`, `dwm07b104i.dat` and `gd2qd.dat` from HWM14.123114.
+The install excludes all fixtures. The explicit loader uses only that
+directory. [File hashes and provenance](THIRD_PARTY_NOTICES.md) identify
+the set used for validation.
+
+## Verify the implementation
+
+The default tests include 160 rounded reference cases, malformed
+coefficients, API contracts and an installed and embedded consumer.
+[Full numerical validation](validation/README.md) uses a local Fortran
+checkout and checks 19,229 inputs with a 0.001 m/s absolute component
+tolerance. [Results and limits](docs/numerical_fidelity.md) describe what
+the comparison measures.
+
+| Task | Entry point |
+|---|---|
+| Offline integrity and driver checks | Enable `HWM14_BUILD_VALIDATION` and build `hwm14_validate` with Python 3.9+ |
+| Developer presets and CI | [CMake presets](CMakePresets.json) and [workflow](.github/workflows/ci.yml) |
+| Understand the kernels | [Design notes](docs/design_notes.md) |
+| Check both atmosphere models | [Installed HWM14 and NRLMSIS 2.1 example](tests/combined/README.md) |
+| Check downstream weather mapping | [Optional Astroforces test](tests/astroforces/README.md) |
+
+## Build the reference
+
+With Doxygen installed, generate the same reference that CI checks.
+
+```sh
+cmake -S . -B build/reference -DHWM14_BUILD_DOCS=ON
+cmake --build build/reference --target hwm14_docs
 ```
 
-## API docs (Doxygen)
+Open `build/reference/docs/html/index.html`. The reference covers the public API,
+private kernels, tests, examples, benchmarks and Python and Fortran validation
+tools. The installed CMake package exposes only the public headers.
 
-```bash
-cmake --preset macos-debug -DHWM14_BUILD_DOCS=ON
-cmake --build --preset macos-debug -j --target hwm14_docs
-```
+Start each source file with a Doxygen block containing `@file` and the
+basename, a specific `@brief` and an `@author` line. See
+`include/hwm14/model.hpp` for the Watson convention. Document
+parameter directions, units, return values, failure behavior and any
+ownership or lifetime requirements at the declaration. The documentation
+target fails on missing file metadata or Doxygen warnings.
 
-Generated HTML is written under `build/<preset>/docs/html/`.
+## Release status
 
-## Golden dataset conversion
-
-```bash
-tools/convert_gfortran_to_csv.py \
-  --input testdata/gfortran.txt \
-  --profiles-out testdata/golden_profiles.csv \
-  --dwm-out testdata/golden_dwm07b.csv
-```
-
-## Profiling
-
-```bash
-tools/profile_hwm14.sh
-```
-
-Optional overrides:
-- `HWM14_PERF_SAMPLES`
-- `HWM14_PERF_ITERATIONS`
-
-## Additional docs
-
-- `docs/design_notes.md`
-- `docs/numerical_fidelity.md`
-- `docs/thread_safety_and_performance.md`
-- `docs/licensing.md`
-- `docs/perf_baseline.md`
-- `docs/api_usage.md`
-
-## License
-
-This project is licensed under the GNU General Public License v3.0.
-See `LICENSE`.
-
-Parity tolerances are documented in `docs/numerical_fidelity.md`.
-
-## Code quality config
-
-- `.clang-format`
-- `.clang-tidy`
-- `.github/workflows/ci.yml`
-
-CI currently validates:
-- Linux debug build/tests
-- Linux ASan build/tests
-- Linux UBSan build/tests
-- install/package consumer smoke path
-
-## Error handling and logging
-
-- Library APIs return `Result<T, Error>` and do not emit logs directly.
-- CLI/tests can use `include/hwm14/logging.hpp` (`LogSink`, `Log`, `LogError`).
+See [changes](CHANGELOG.md), the project's [GPL-3.0-only notice](./LICENSE)
+and [full license text](./COPYING). Upstream model and fixture redistribution
+terms still need confirmation. See the [release checklist](docs/licensing.md).

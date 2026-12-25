@@ -1,63 +1,89 @@
-name: ci
+## @file ci.yml
+# @brief Check documentation, builds, consumers, sanitizers and numerical fixtures.
+# @author Watson
+name: C++23
 
 on:
   push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  linux-debug:
-    runs-on: ubuntu-latest
+  documentation:
+    runs-on: macos-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Check Doxygen coverage and build the reference
+        run: |
+          command -v doxygen || brew install doxygen
+          doxygen --version
+          cmake -S . -B build/reference -DHWM14_BUILD_DOCS=ON
+          cmake --build build/reference --target hwm14_docs
 
-      - name: Configure (Debug)
-        run: cmake --preset linux-debug
-
-      - name: Build (Debug)
-        run: cmake --build --preset linux-debug -j
-
-      - name: Test (Debug)
-        run: ctest --preset linux-debug --output-on-failure
-
-  linux-asan:
+  linux:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        preset: [linux-debug, linux-strict-parity]
+        include:
+          - compiler: g++
+            preset: linux-asan
+          - compiler: g++
+            preset: linux-ubsan
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Prepare toolchain and clean source archive
+        run: |
+          docker build -t hwm14-ci - < .github/ci.Dockerfile
+          mkdir "$RUNNER_TEMP/source"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/source"
+      - name: Build and test offline from read-only sources
+        run: |
+          docker run --rm --network none \
+            --mount type=bind,src="$RUNNER_TEMP/source",dst=/source,readonly \
+            -e CXX="${{ matrix.compiler }}" -e PRESET="${{ matrix.preset }}" \
+            hwm14-ci sh -ec '
+              cd /source
+              cmake --preset "$PRESET" -B /tmp/build -DHWM14_BUILD_VALIDATION=ON
+              cmake --build /tmp/build --parallel 3
+              ctest --test-dir /tmp/build --no-tests=error --output-on-failure
+            '
 
-      - name: Configure (ASan)
-        run: cmake --preset linux-asan
-
-      - name: Build (ASan)
-        run: cmake --build --preset linux-asan -j
-
-      - name: Test (ASan)
-        run: ctest --preset linux-asan --output-on-failure
-
-  linux-ubsan:
-    runs-on: ubuntu-latest
+  macos:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [macos-debug, macos-strict-parity, macos-asan, macos-ubsan, macos-tsan]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Configure, build and test
+        run: |
+          cmake --preset "${{ matrix.preset }}" -DHWM14_BUILD_VALIDATION=ON
+          cmake --build --preset "${{ matrix.preset }}" --parallel 3
+          ctest --preset "${{ matrix.preset }}"
 
-      - name: Configure (UBSan)
-        run: cmake --preset linux-ubsan
-
-      - name: Build (UBSan)
-        run: cmake --build --preset linux-ubsan -j
-
-      - name: Test (UBSan)
-        run: ctest --preset linux-ubsan --output-on-failure
-
-  package-smoke:
-    runs-on: ubuntu-latest
+  windows:
+    runs-on: windows-2022
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Install/package smoke
-        env:
-          HWM14_INSTALL_PREFIX: ${{ runner.temp }}/hwm14-install
-        run: tools/validate_package_install.sh
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Configure static library with Visual Studio
+        run: >-
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          -DBUILD_SHARED_LIBS=OFF -DHWM14_BUILD_TESTS=ON -DHWM14_BUILD_EXAMPLES=ON
+          -DHWM14_BUILD_BENCHMARKS=ON -DHWM14_BUILD_VALIDATION=ON -DHWM14_STRICT_FP=ON
+      - run: cmake --build build --config Release --parallel 3
+      - run: ctest --test-dir build -C Release --no-tests=error --output-on-failure

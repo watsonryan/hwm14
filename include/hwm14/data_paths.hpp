@@ -1,11 +1,9 @@
 /**
  * @file data_paths.hpp
- * @brief Runtime resolution of required HWM14 data file paths.
+ * @brief Resolve all three HWM14 coefficient files in one directory.
+ * @author Watson
  */
 #pragma once
-
-// Author: watsonryan
-// Purpose: Runtime data path resolution for HWM14 coefficient files.
 
 #include <filesystem>
 
@@ -15,21 +13,37 @@
 
 namespace hwm14 {
 
-/** @brief Canonical absolute/relative paths to required HWM14 data files. */
+/// @brief Absolute paths to a single HWM14 coefficient set.
 struct DataPaths {
-  /** @brief Quiet-time model binary coefficients. */
-  std::filesystem::path hwm_bin;
-  /** @brief Disturbance wind coefficient file. */
-  std::filesystem::path dwm_dat;
-  /** @brief Geographic<->quasi-dipole transform coefficients. */
-  std::filesystem::path gd2qd_dat;
+  std::filesystem::path hwm_bin;   ///< Quiet wind coefficients in hwm123114.bin.
+  std::filesystem::path dwm_dat;   ///< DWM07B disturbance coefficients in dwm07b104i.dat.
+  std::filesystem::path gd2qd_dat; ///< Geographic to quasi-dipole transformation in gd2qd.dat.
 };
 
-/** @brief Resolve required files from a caller-provided directory. */
+/**
+ * @brief Check for a complete set of regular files in one directory.
+ * @param[in] data_dir Nonempty directory, relative to the working directory or absolute.
+ * @return Absolute paths or an Error for a missing or inaccessible path.
+ * @note File contents are validated later by the model loader.
+ */
 [[nodiscard]] Result<DataPaths, Error> ResolveDataPathsFromDirectory(const std::filesystem::path& data_dir);
-/** @brief Resolve required files from search paths (cwd, options, env). */
+
+/**
+ * @brief Select a single directory according to the legacy search order.
+ * @param[in] options Directory override and permission to read HWMPATH.
+ * @return The first complete set of paths or a resolution Error.
+ * @details An explicit override is authoritative. Otherwise try the working
+ *          directory, its sibling Meta directory, HWMPATH when allowed and
+ *          finally the source fixtures when built with HWM14_USE_SOURCE_DATA.
+ *          Missing files allow the search to continue. Access errors stop it.
+ */
 [[nodiscard]] Result<DataPaths, Error> ResolveDataPathsWithSearchPaths(const Options& options);
-/** @brief Resolve required files using options/default policy. */
+
+/**
+ * @brief Apply the same search policy as ResolveDataPathsWithSearchPaths().
+ * @param[in] options Directory override and environment policy.
+ * @return Absolute coefficient paths or a resolution Error.
+ */
 [[nodiscard]] Result<DataPaths, Error> ResolveDataPaths(const Options& options);
 
-}  // namespace hwm14
+} // namespace hwm14

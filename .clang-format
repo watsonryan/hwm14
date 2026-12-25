@@ -1,6 +1,6 @@
-# Author: watsonryan
-# Purpose: Baseline C++ formatting policy for hwm14.
-
+## @file .clang-format
+# @brief Apply consistent formatting to HWM14 C++ sources.
+# @author Watson
 BasedOnStyle: LLVM
 IndentWidth: 2
 ColumnLimit: 120

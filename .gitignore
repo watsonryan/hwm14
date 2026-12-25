@@ -1,3 +1,6 @@
+## @file .gitignore
+# @brief Keep local builds, editor settings and generated files out of version control.
+# @author Watson
 build/
 .DS_Store
 CMakeUserPresets.json

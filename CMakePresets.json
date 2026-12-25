@@ -10,57 +10,98 @@
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "HWM14_BUILD_TESTS": "ON",
-        "HWM14_BUILD_EXAMPLES": "ON"
+        "HWM14_BUILD_EXAMPLES": "ON",
+        "HWM14_BUILD_BENCHMARKS": "ON",
+        "HWM14_WARNINGS_AS_ERRORS": "ON",
+        "HWM14_STRICT_FP": "ON",
+        "HWM14_INSTALL": "ON",
+        "BUILD_TESTING": "ON"
       }
+    },
+    {
+      "name": "base-windows",
+      "hidden": true,
+      "cacheVariables": { "BUILD_SHARED_LIBS": "OFF", "HWM14_WARNINGS_AS_ERRORS": "OFF" }
     },
     { "name": "base-debug", "hidden": true, "inherits": ["base"], "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
     { "name": "base-release", "hidden": true, "inherits": ["base"], "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } },
     { "name": "base-asan", "hidden": true, "inherits": ["base-debug"], "cacheVariables": { "HWM14_SANITIZER": "address" } },
     { "name": "base-ubsan", "hidden": true, "inherits": ["base-debug"], "cacheVariables": { "HWM14_SANITIZER": "undefined" } },
+    { "name": "base-tsan", "hidden": true, "inherits": ["base-debug"], "cacheVariables": { "HWM14_SANITIZER": "thread" } },
+    {
+      "name": "base-strict-parity",
+      "hidden": true,
+      "inherits": ["base-release"],
+      "cacheVariables": { "HWM14_BUILD_VALIDATION": "ON" }
+    },
     { "name": "base-profile", "hidden": true, "inherits": ["base-release"], "cacheVariables": { "HWM14_ENABLE_PROFILE": "ON" } },
 
     { "name": "macos-debug", "inherits": ["base-debug"] },
     { "name": "macos-release", "inherits": ["base-release"] },
+    { "name": "macos-strict-parity", "inherits": ["base-strict-parity"] },
+    { "name": "macos-profile", "inherits": ["base-profile"] },
     { "name": "macos-asan", "inherits": ["base-asan"] },
     { "name": "macos-ubsan", "inherits": ["base-ubsan"] },
-    { "name": "macos-profile", "inherits": ["base-profile"] },
+    { "name": "macos-tsan", "inherits": ["base-tsan"] },
 
     { "name": "linux-debug", "inherits": ["base-debug"] },
     { "name": "linux-release", "inherits": ["base-release"] },
+    { "name": "linux-strict-parity", "inherits": ["base-strict-parity"] },
+    { "name": "linux-profile", "inherits": ["base-profile"] },
     { "name": "linux-asan", "inherits": ["base-asan"] },
     { "name": "linux-ubsan", "inherits": ["base-ubsan"] },
-    { "name": "linux-profile", "inherits": ["base-profile"] },
 
-    { "name": "windows-debug", "inherits": ["base-debug"] },
-    { "name": "windows-release", "inherits": ["base-release"] },
-    { "name": "windows-profile", "inherits": ["base-profile"] }
+    { "name": "windows-debug", "inherits": ["base-windows", "base-debug"] },
+    { "name": "windows-release", "inherits": ["base-windows", "base-release"] },
+    { "name": "windows-strict-parity", "inherits": ["base-windows", "base-strict-parity"] },
+    { "name": "windows-profile", "inherits": ["base-windows", "base-profile"] }
   ],
   "buildPresets": [
     { "name": "macos-debug", "configurePreset": "macos-debug" },
     { "name": "macos-release", "configurePreset": "macos-release" },
+    { "name": "macos-strict-parity", "configurePreset": "macos-strict-parity" },
+    { "name": "macos-profile", "configurePreset": "macos-profile" },
     { "name": "macos-asan", "configurePreset": "macos-asan" },
     { "name": "macos-ubsan", "configurePreset": "macos-ubsan" },
-    { "name": "macos-profile", "configurePreset": "macos-profile" },
+    { "name": "macos-tsan", "configurePreset": "macos-tsan" },
 
     { "name": "linux-debug", "configurePreset": "linux-debug" },
     { "name": "linux-release", "configurePreset": "linux-release" },
+    { "name": "linux-strict-parity", "configurePreset": "linux-strict-parity" },
+    { "name": "linux-profile", "configurePreset": "linux-profile" },
     { "name": "linux-asan", "configurePreset": "linux-asan" },
     { "name": "linux-ubsan", "configurePreset": "linux-ubsan" },
-    { "name": "linux-profile", "configurePreset": "linux-profile" },
 
     { "name": "windows-debug", "configurePreset": "windows-debug" },
     { "name": "windows-release", "configurePreset": "windows-release" },
+    { "name": "windows-strict-parity", "configurePreset": "windows-strict-parity" },
     { "name": "windows-profile", "configurePreset": "windows-profile" }
   ],
   "testPresets": [
-    { "name": "macos-debug", "configurePreset": "macos-debug" },
-    { "name": "macos-asan", "configurePreset": "macos-asan" },
-    { "name": "macos-ubsan", "configurePreset": "macos-ubsan" },
+    {
+      "name": "run",
+      "hidden": true,
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    { "name": "macos-debug", "configurePreset": "macos-debug", "inherits": "run" },
+    { "name": "macos-release", "configurePreset": "macos-release", "inherits": "run" },
+    { "name": "macos-strict-parity", "configurePreset": "macos-strict-parity", "inherits": "run" },
+    { "name": "macos-profile", "configurePreset": "macos-profile", "inherits": "run" },
+    { "name": "macos-asan", "configurePreset": "macos-asan", "inherits": "run" },
+    { "name": "macos-ubsan", "configurePreset": "macos-ubsan", "inherits": "run" },
+    { "name": "macos-tsan", "configurePreset": "macos-tsan", "inherits": "run" },
 
-    { "name": "linux-debug", "configurePreset": "linux-debug" },
-    { "name": "linux-asan", "configurePreset": "linux-asan" },
-    { "name": "linux-ubsan", "configurePreset": "linux-ubsan" },
+    { "name": "linux-debug", "configurePreset": "linux-debug", "inherits": "run" },
+    { "name": "linux-release", "configurePreset": "linux-release", "inherits": "run" },
+    { "name": "linux-strict-parity", "configurePreset": "linux-strict-parity", "inherits": "run" },
+    { "name": "linux-profile", "configurePreset": "linux-profile", "inherits": "run" },
+    { "name": "linux-asan", "configurePreset": "linux-asan", "inherits": "run" },
+    { "name": "linux-ubsan", "configurePreset": "linux-ubsan", "inherits": "run" },
 
-    { "name": "windows-debug", "configurePreset": "windows-debug" }
+    { "name": "windows-debug", "configurePreset": "windows-debug", "inherits": "run" },
+    { "name": "windows-release", "configurePreset": "windows-release", "inherits": "run" },
+    { "name": "windows-strict-parity", "configurePreset": "windows-strict-parity", "inherits": "run" },
+    { "name": "windows-profile", "configurePreset": "windows-profile", "inherits": "run" }
   ]
 }

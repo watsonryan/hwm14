@@ -1,0 +1,6 @@
+## @file .gitattributes
+# @brief Preserve fixture bytes and use LF endings for executable scripts.
+# @author Watson
+testdata/* -text
+*.sh text eol=lf
+*.py text eol=lf

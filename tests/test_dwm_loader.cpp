@@ -1,11 +1,14 @@
-// Author: watsonryan
-// Purpose: Smoke tests for DWM coefficient data parsing.
-
-#include <cmath>
+/**
+ * @file test_dwm_loader.cpp
+ * @brief Check the disturbance coefficient layout in dwm07b104i.dat.
+ * @author Watson
+ */
 #include <filesystem>
 
 #include "hwm14/detail/dwm_loader.hpp"
 
+/// @brief Verify degree, order, term counts, transition width and selected decoded values.
+/// @return Zero for the expected dataset or a nonzero code identifying the failed parse or layout check.
 int main() {
   const auto path = std::filesystem::path(HWM14_SOURCE_DIR) / "testdata" / "dwm07b104i.dat";
   const auto d = hwm14::detail::LoadDwmData(path);
@@ -22,7 +25,8 @@ int main() {
   if (d.value().coeff.size() != static_cast<std::size_t>(d.value().nterm)) {
     return 4;
   }
-  if (!std::isfinite(d.value().twidth) || d.value().twidth <= 0.0f) {
+  if (d.value().twidth != 4.0F || d.value().termarr_flat[2] != 999 ||
+      d.value().coeff.front() != 0.046224743127822876F) {
     return 5;
   }
 

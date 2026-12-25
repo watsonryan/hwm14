@@ -1,11 +1,15 @@
-// Author: watsonryan
-// Purpose: Validate stream-binary metadata loading from hwm123114.bin.
-
+/**
+ * @file test_hwm_bin_loader.cpp
+ * @brief Check quiet-wind binary metadata and coefficient ordering in hwm123114.bin.
+ * @author Watson
+ */
 #include <cstdlib>
 #include <filesystem>
 
 #include "hwm14/detail/hwm_bin_loader.hpp"
 
+/// @brief Verify basis dimensions, spline knots, parameter array sizes and upper transition coefficients.
+/// @return EXIT_SUCCESS for the reference layout or EXIT_FAILURE for a parse error or discrepancy.
 int main() {
   const auto p = std::filesystem::path(HWM14_SOURCE_DIR) / "testdata" / "hwm123114.bin";
   const auto r = hwm14::detail::LoadHwmBinHeader(p);
@@ -27,7 +31,7 @@ int main() {
       h.mparm.size() != static_cast<std::size_t>(h.nbf) * 34U) {
     return EXIT_FAILURE;
   }
-  if (h.e1[3] == 0.0 && h.e2[3] == 0.0) {
+  if (h.mparm.front() != 0.5863076028349119 || h.e1[3] != 0.67605634 || h.e2[3] != -0.67605634) {
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;

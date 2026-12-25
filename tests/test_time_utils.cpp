@@ -1,11 +1,15 @@
-// Author: watsonryan
-// Purpose: Validate YYDDD decoding and UT normalization utility behavior.
-
+/**
+ * @file test_time_utils.cpp
+ * @brief Check legacy YYDDD decoding and normalization of UT offsets to one day.
+ * @author Watson
+ */
 #include <cmath>
 #include <cstdlib>
 
 #include "hwm14/detail/time_utils.hpp"
 
+/// @brief Exercise day zero, invalid dates and second offsets on both sides of midnight.
+/// @return EXIT_SUCCESS if dates and offsets follow the legacy convention or EXIT_FAILURE otherwise.
 int main() {
   const auto d = hwm14::detail::DecodeYyddd(95150);
   if (!d) {

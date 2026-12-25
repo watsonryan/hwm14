@@ -1,6 +1,8 @@
-// Author: watsonryan
-// Purpose: Validate generated golden CSV datasets for expected shape and scenarios.
-
+/**
+ * @file test_golden_csv_smoke.cpp
+ * @brief Guard the shape and scenario coverage of both converted Fortran reference tables.
+ * @author Watson
+ */
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -11,6 +13,9 @@
 
 namespace {
 
+/// @brief Split an unquoted row from either reference table at each comma.
+/// @param[in] line Row without its line terminator.
+/// @return Fields in input order, preserving empty columns.
 std::vector<std::string> SplitCsvLine(const std::string& line) {
   std::vector<std::string> out;
   std::string cur;
@@ -28,6 +33,8 @@ std::vector<std::string> SplitCsvLine(const std::string& line) {
 
 }  // namespace
 
+/// @brief Count the fields, data rows and distinct profile names in each CSV file.
+/// @return EXIT_SUCCESS for 105 geographic and 55 magnetic rows with the expected widths and scenario counts.
 int main() {
   const auto root = std::filesystem::path(HWM14_SOURCE_DIR) / "testdata";
 

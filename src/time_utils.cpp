@@ -1,6 +1,7 @@
 /**
  * @file time_utils.cpp
- * @brief Implementation of YYDDD decode and UT normalization helpers.
+ * @brief Separate a legacy year prefix and day number and wrap periodic UT offsets.
+ * @author Watson
  */
 
 #include "hwm14/detail/time_utils.hpp"
@@ -29,7 +30,7 @@ Result<DecodedYyddd, Error> DecodeYyddd(std::int32_t yyddd) {
 }
 
 double NormalizeUtSeconds(double ut_seconds) {
-  constexpr double kDaySec = 86400.0;
+  constexpr double kDaySec = 86400.0; ///< Nominal length of a model day in seconds.
   if (!std::isfinite(ut_seconds)) {
     return ut_seconds;
   }

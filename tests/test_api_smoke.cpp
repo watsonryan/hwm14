@@ -1,12 +1,18 @@
-// Author: watsonryan
-// Purpose: Verify implemented API behavior and composition semantics.
-
+/**
+ * @file test_api_smoke.cpp
+ * @brief Exercise wind composition and error handling through the legacy model interface.
+ * @author Watson
+ */
 #include <cstdlib>
 #include <cmath>
 #include <filesystem>
+#include <limits>
+#include <utility>
 
 #include "hwm14/hwm14.hpp"
 
+/// @brief Check quiet-only selection, component sums, magnetic time periodicity and moved-from behavior.
+/// @return Zero when all legacy contracts hold or a nonzero code on failure.
 int main() {
   auto model = hwm14::Model::LoadFromDirectory(std::filesystem::path(HWM14_SOURCE_DIR) / "testdata");
   if (!model) {
@@ -67,5 +73,25 @@ int main() {
     return EXIT_FAILURE;
   }
 
+  for (double lat : {-90.01, 90.01}) {
+    const auto bad = model.value().DisturbanceWindsMag(3.0, lat, 4.0);
+    if (bad || bad.error().code != hwm14::ErrorCode::kInvalidInput) {
+      return 10;
+    }
+  }
+  const double hours = std::numeric_limits<double>::max();
+  const auto periodic = model.value().DisturbanceWindsMag(hours, 45.0, 4.0);
+  const auto reduced = model.value().DisturbanceWindsMag(std::fmod(hours, 24.0), 45.0, 4.0);
+  if (!periodic || !reduced ||
+      periodic.value().meridional_mps != reduced.value().meridional_mps ||
+      periodic.value().zonal_mps != reduced.value().zonal_mps) {
+    return 11;
+  }
+
+  auto live = std::move(model.value());
+  if (!live.Evaluate(in) || model.value().Evaluate(in) || model.value().QuietWinds(in) ||
+      model.value().DisturbanceWindsGeo(in) || model.value().DisturbanceWindsMag(0, 0, 0)) {
+    return 12;
+  }
   return EXIT_SUCCESS;
 }

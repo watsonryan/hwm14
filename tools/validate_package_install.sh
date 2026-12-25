@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
+## @file validate_package_install.sh
+# @brief Exercise both CMake consumer modes and install the validated package.
+# @author Watson
 set -euo pipefail
-
-# Author: watsonryan
-# Purpose: Validate install and downstream find_package(hwm14) consumption.
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 INSTALL_DIR="${HWM14_INSTALL_PREFIX:-/tmp/hwm14-install}"
-CONSUMER_SRC="$ROOT/tests/package_consumer"
-CONSUMER_BUILD="$ROOT/build/package-consumer"
 
 if [[ -n "${HWM14_RELEASE_PRESET:-}" ]]; then
   RELEASE_PRESET="$HWM14_RELEASE_PRESET"
@@ -23,16 +21,15 @@ else
   esac
 fi
 
-cmake --preset "$RELEASE_PRESET"
-cmake --build --preset "$RELEASE_PRESET"
-cmake --install "$ROOT/build/$RELEASE_PRESET" --prefix "$INSTALL_DIR"
+cd "$ROOT"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/hwm14-consumer.XXXXXXXX")"
+trap 'cmake -E rm -rf "$WORK"' EXIT
 
-cmake -S "$CONSUMER_SRC" -B "$CONSUMER_BUILD" \
-  -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH="$INSTALL_DIR"
-
-cmake --build "$CONSUMER_BUILD"
-"$CONSUMER_BUILD/hwm14_package_consumer"
-
-echo "package install/consumer validation passed"
+# Exercise the same relocated and embedded consumer check as CTest on all platforms.
+cmake --preset "$RELEASE_PRESET" -B "$WORK/library" \
+  -DHWM14_BUILD_TESTS=ON -DHWM14_INSTALL=ON -DHWM14_USE_SOURCE_DATA=OFF \
+  -DHWM14_BUILD_EXAMPLES=OFF -DHWM14_BUILD_VALIDATION=OFF -DHWM14_BUILD_BENCHMARKS=OFF
+cmake --build "$WORK/library" --target hwm14
+ctest --test-dir "$WORK/library" -R '^hwm14[.]consumer$' --no-tests=error --output-on-failure
+cmake --install "$WORK/library" --prefix "$INSTALL_DIR"
+echo "relocated and embedded consumer validation passed"

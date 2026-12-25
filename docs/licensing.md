@@ -1,12 +1,16 @@
-# Licensing
+# Licensing and release checklist
 
-Author: watsonryan
+The HWM14 C++ project's existing `LICENSE` identifies GPL-3.0-only. `COPYING`
+contains the full text. The install step places these files, this note and
+`THIRD_PARTY_NOTICES.md` under the installation's `share/licenses/hwm14` by
+default.
 
-Code license: GPL-3.0 (GNU General Public License v3.0).
+The status of the upstream model and fixtures remains unresolved. Before
+publishing, obtain and record the terms for the translation, the three
+coefficient files, the original reference output and the two derived CSVs.
+Check the source archive separately from the installed package. A regular
+Git archive contains `testdata/` even though CMake omits it from installation.
 
-The source code in this repository is licensed under GPL-3.0.
-See `LICENSE` at the repo root.
-
-Data/provenance note:
-Some reference artifacts under `testdata/` are used for local development and parity testing.
-Confirm upstream terms for any redistribution of non-code model/data artifacts.
+For a deployment, provision the approved coefficients separately and supply
+their directory to `Model::load`. Record hashes together with the executable
+version and comparison report. See `THIRD_PARTY_NOTICES.md` for the tested set.

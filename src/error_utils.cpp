@@ -1,6 +1,7 @@
 /**
  * @file error_utils.cpp
- * @brief Error formatting and construction helper implementations.
+ * @brief Construct legacy errors and format their category, message and source location.
+ * @author Watson
  */
 
 #include "hwm14/error.hpp"
@@ -22,6 +23,8 @@ std::string_view ToString(ErrorCode code) {
       return "data_file_open_failed";
     case ErrorCode::kDataFileParseFailed:
       return "data_file_parse_failed";
+    case ErrorCode::kNumericalError:
+      return "numerical_error";
     case ErrorCode::kNotImplemented:
       return "not_implemented";
   }

@@ -1,3 +1,6 @@
+## @file hwm14Config.cmake.in
+# @brief Load the installed hwm14::hwm14 CMake target.
+# @author Watson
 @PACKAGE_INIT@
 
 include(CMakeFindDependencyMacro)

@@ -1,6 +1,8 @@
-// Author: watsonryan
-// Purpose: Validate total/quiet/disturbance winds against golden profile CSV.
-
+/**
+ * @file test_golden_profiles_parity.cpp
+ * @brief Compare geographic quiet, disturbance and total winds with six Fortran reference profiles.
+ * @author Watson
+ */
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -13,28 +15,22 @@
 
 namespace {
 
+/// @brief One profile coordinate and the six geographic wind components printed by Fortran.
 struct Row {
-  std::string scenario;
-  std::string x_name;
-  double x{};
-  double qmer{};
-  double qzon{};
-  double dmer{};
-  double dzon{};
-  double tmer{};
-  double tzon{};
+  std::string scenario; ///< Profile name selecting the fixed inputs.
+  std::string x_name;   ///< CSV label for the varying coordinate.
+  double x{};           ///< Coordinate value in the units of the selected profile.
+  double qmer{};        ///< Quiet northward wind in m/s.
+  double qzon{};        ///< Quiet eastward wind in m/s.
+  double dmer{};        ///< Disturbance northward wind in m/s.
+  double dzon{};        ///< Disturbance eastward wind in m/s.
+  double tmer{};        ///< Total northward wind in m/s.
+  double tzon{};        ///< Total eastward wind in m/s.
 };
 
-double ScenarioTolerance(const std::string& scenario) {
-  if (scenario == "local time profile") {
-    return 1.2e-1;
-  }
-  if (scenario == "latitude profile") {
-    return 5e-2;
-  }
-  return 2e-2;
-}
-
+/// @brief Separate the unquoted columns of a reference profile.
+/// @param[in] s One comma-delimited reference row.
+/// @return Ordered fields including any empty final field.
 std::vector<std::string> Split(const std::string& s) {
   std::vector<std::string> out;
   std::string cur;
@@ -50,6 +46,10 @@ std::vector<std::string> Split(const std::string& s) {
   return out;
 }
 
+/// @brief Reconstruct the fixed and varying inputs used by the Fortran profile driver.
+/// @param[in] r Profile name and coordinate, including local times that imply UT beyond midnight.
+/// @param[out] in Legacy observation populated for a recognized profile.
+/// @return True if the profile name identifies one of the six supported scenarios.
 bool BuildInputs(const Row& r, hwm14::Inputs& in) {
   if (r.scenario == "height profile") {
     in.yyddd = 95150;
@@ -72,7 +72,8 @@ bool BuildInputs(const Row& r, hwm14::Inputs& in) {
   if (r.scenario == "local time profile") {
     in.yyddd = 95075;
     const double glon = -70.0;
-    const double uth = std::fmod(r.x - glon / 15.0 + 24.0, 24.0);
+    // checkhwm14.f90 uses the signed UT offset, even beyond 24 h.
+    const double uth = r.x - glon / 15.0;
     in.ut_seconds = uth * 3600.0;
     in.altitude_km = 125.0;
     in.geodetic_lat_deg = 45.0;
@@ -112,6 +113,8 @@ bool BuildInputs(const Row& r, hwm14::Inputs& in) {
 
 }  // namespace
 
+/// @brief Reconstruct each observation and compare all six wind components with their rounded reference values.
+/// @return EXIT_SUCCESS when all 105 observations agree within 0.001 m/s per component or EXIT_FAILURE otherwise.
 int main() {
   const auto data = std::filesystem::path(HWM14_SOURCE_DIR) / "testdata" / "golden_profiles.csv";
   std::ifstream in(data);
@@ -162,14 +165,14 @@ int main() {
       return EXIT_FAILURE;
     }
 
-    const double tol = ScenarioTolerance(r.scenario);
-    if (std::abs(q.value().meridional_mps - r.qmer) > tol || std::abs(q.value().zonal_mps - r.qzon) > tol ||
-        std::abs(d.value().meridional_mps - r.dmer) > tol || std::abs(d.value().zonal_mps - r.dzon) > tol ||
-        std::abs(t.value().meridional_mps - r.tmer) > tol || std::abs(t.value().zonal_mps - r.tzon) > tol) {
+    constexpr double tol = 1e-3;
+    if (!(std::abs(q.value().meridional_mps - r.qmer) <= tol && std::abs(q.value().zonal_mps - r.qzon) <= tol &&
+        std::abs(d.value().meridional_mps - r.dmer) <= tol && std::abs(d.value().zonal_mps - r.dzon) <= tol &&
+        std::abs(t.value().meridional_mps - r.tmer) <= tol && std::abs(t.value().zonal_mps - r.tzon) <= tol)) {
       return EXIT_FAILURE;
     }
     ++checked;
   }
 
-  return checked > 100 ? EXIT_SUCCESS : EXIT_FAILURE;
+  return checked == 105 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

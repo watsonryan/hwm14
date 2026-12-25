@@ -1,11 +1,9 @@
 /**
  * @file dwm_loader.hpp
- * @brief Internal loader for `dwm07b104i.dat` disturbance wind coefficients.
+ * @brief DWM07B spectral terms and transition width for magnetic disturbance winds.
+ * @author Watson
  */
 #pragma once
-
-// Author: watsonryan
-// Purpose: Loader for dwm07b104i.dat disturbance wind coefficients.
 
 #include <cstdint>
 #include <filesystem>
@@ -16,17 +14,22 @@
 
 namespace hwm14::detail {
 
-/** @brief Parsed disturbance wind model data from `dwm07b104i.dat`. */
+/// @brief Coefficients and selectors for the disturbance wind expansion.
+/// @details Term `i` uses the three consecutive selectors starting at offset `3*i`.
+/// They select a vector spherical harmonic, a Kp spline weight and a latitude
+/// weight. An index of 999 omits the corresponding factor.
 struct DwmData {
-  std::int32_t nterm{};
-  std::int32_t mmax{};
-  std::int32_t nmax{};
-  std::vector<std::int32_t> termarr_flat{};  // flattened (3 * nterm)
-  std::vector<float> coeff{};                // length nterm
-  float twidth{};
+  std::int32_t nterm{};                     ///< Number of fitted disturbance terms.
+  std::int32_t mmax{};                      ///< Maximum harmonic order in magnetic local time.
+  std::int32_t nmax{};                      ///< Maximum harmonic degree in magnetic latitude.
+  std::vector<std::int32_t> termarr_flat{}; ///< Zero-based selectors in Fortran column order.
+  std::vector<float> coeff{};               ///< One wind coefficient in m/s per term.
+  float twidth{};                           ///< Width in degrees for latitude weighting and in km for height taper.
 };
 
-/** @brief Load and parse `dwm07b104i.dat` Fortran-unformatted records. */
+/// @brief Read the four sequential records of the DWM07B coefficient file.
+/// @param[in] path Path to the little-endian `dwm07b104i.dat` file.
+/// @return Validated terms and weights, or a file error identifying the failed input.
 [[nodiscard]] Result<DwmData, Error> LoadDwmData(const std::filesystem::path& path);
 
 }  // namespace hwm14::detail
