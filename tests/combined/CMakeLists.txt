@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.25)
 project(atmosphere_consumer LANGUAGES CXX)
 
 find_package(hwm14 0.1 CONFIG REQUIRED)
-find_package(msis21 0.2 CONFIG REQUIRED)
+find_package(msis21 0.3 CONFIG REQUIRED COMPONENTS core)
 
 add_executable(atmosphere main.cpp)
 set_target_properties(atmosphere PROPERTIES CXX_EXTENSIONS OFF)

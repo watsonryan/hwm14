@@ -6,9 +6,9 @@
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <numbers>
 
 #include "astroforces/adapters/hwm14_adapter.hpp"
-#include "astroforces/core/constants.hpp"
 #include "astroforces/core/types.hpp"
 #include "astroforces/weather/celestrak_csv_provider.hpp"
 #include "hwm14/hwm14.hpp"
@@ -27,16 +27,13 @@ int main(int argc, char** argv) {
   if (!provider || !adapter || !model)
     return 2;
 
-  // Independently construct the known WGS84 site for the current-bin check.
+  // ERFA gd2gc on WGS84 gives the Earth-fixed site independently of the adapter.
   constexpr double latitude_deg = 65.0;
   constexpr double altitude_m = 400000.0;
-  constexpr double lat = latitude_deg * core::constants::kPi / 180.0;
-  constexpr double f = 1.0 / 298.257223563;
-  constexpr double e2 = f * (2.0 - f);
-  const double n = core::constants::kEarthRadiusWgs84M / std::sqrt(1.0 - e2 * std::sin(lat) * std::sin(lat));
+  constexpr double lat = latitude_deg * std::numbers::pi / 180.0;
   core::StateVector state{};
   state.frame = core::Frame::ECEF;
-  state.position_m = {(n + altitude_m) * std::cos(lat), 0.0, (n * (1.0 - e2) + altitude_m) * std::sin(lat)};
+  state.position_m = {2872006.1306992224, 0.0, 6120232.956310627};
   bool matched = true;
   std::cout << std::setprecision(12);
   for (const int seconds : {0, 10799, 10800}) {

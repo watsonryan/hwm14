@@ -1,10 +1,10 @@
 # Use HWM14 and NRLMSIS 2.1 in one C++23 program
 
-This optional project consumes two installed CMake packages. It shares one
-geodetic point and epoch between the models. NRLMSIS runs in daily mode and
+This project uses installed HWM14 0.1 and msis21 0.3 core packages. Both
+models receive the same geodetic point and epoch. NRLMSIS runs in daily mode and
 uses the day's Ap. HWM14 uses the three-hour ap bin containing the observation.
 The check uses synthetic weather and exercises the public APIs directly.
-Weather lookup and conversion to spacecraft coordinates are outside its scope.
+It runs without Astrotrajectory or Astroforces.
 
 ## Run the check
 
