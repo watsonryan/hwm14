@@ -1,6 +1,6 @@
 # Astroforces wind integration check
 
-This project checks the Astroforces 0.3 weather provider and HWM14 adapter.
+This project checks the Astroforces 0.4 weather provider and HWM14 adapter.
 The adapter uses Astrotrajectory 0.5 for WGS84 conversion. The test and adapter
 run without NRLMSIS. HWM14 itself builds without any of these dependencies.
 
