@@ -1,21 +1,21 @@
 # Astroforces wind integration check
 
 This project checks the Astroforces 0.4 weather provider and HWM14 adapter.
-The adapter uses Astrotrajectory 0.5 for WGS84 conversion. The test and adapter
+The adapter uses Astrobase 0.5 for WGS84 conversion. The test and adapter
 run without NRLMSIS. HWM14 itself builds without any of these dependencies.
 
 ## Run locally
 
 Start at the HWM14 root after [installing HWM14](../../README.md) in
-`build/prefix`. Use the matching Astroforces and Astrotrajectory checkouts
+`build/prefix`. Use the matching Astroforces and Astrobase checkouts
 shown below. Omit `ASTROFORCES_SOURCE_DIR` to use an installed Astroforces
 package that includes `space_weather` and `hwm14`.
 
 ```sh
-cmake -S ../astrotrajectory -B build/trajectory -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DASTROTRAJECTORY_EARTH=OFF
-cmake --build build/trajectory
-cmake --install build/trajectory --prefix "$PWD/build/prefix"
+cmake -S ../astrobase -B build/astrobase -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DASTROBASE_EARTH=OFF
+cmake --build build/astrobase
+cmake --install build/astrobase --prefix "$PWD/build/prefix"
 
 cmake -S tests/astroforces -B build/adapter -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/prefix" \

@@ -4,7 +4,7 @@ This project uses installed HWM14 0.1 and msis21 0.3 core packages. Both
 models receive the same geodetic point and epoch. NRLMSIS runs in daily mode and
 uses the day's Ap. HWM14 uses the three-hour ap bin containing the observation.
 The check uses synthetic weather and exercises the public APIs directly.
-It runs without Astrotrajectory or Astroforces.
+It runs without Astrobase or Astroforces.
 
 ## Run the check
 
